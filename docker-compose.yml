@@ -1,0 +1,57 @@
+version: "3.8"
+
+services:
+  spatracker-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spatracker-server
+    
+    # GPU support
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    
+    ports:
+      - "8003:8000"
+    
+    volumes:
+      # Mount the project directory (for development)
+      - .:/app
+      
+      # Mount the project directory at the same path as host (for consistent paths)
+      - /home/kambara/SpaTrackerV2:/home/kambara/SpaTrackerV2
+      
+      # Mount /data/kambara/ directory
+      - /data/kambara:/data/kambara
+      
+      # Cache HuggingFace models to avoid re-downloading
+      - ~/.cache/huggingface:/root/.cache/huggingface
+    
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - CUDA_VISIBLE_DEVICES=0
+      - HF_HOME=/root/.cache/huggingface
+    
+    # Keep container running
+    restart: unless-stopped
+    
+    # Shared memory size (important for PyTorch DataLoader)
+    shm_size: "16gb"
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 30s
+      retries: 3
+      start_period: 120s
+
+networks:
+  default:
+    name: spatracker-network
+

@@ -1,0 +1,95 @@
+version: "3.8"
+
+# Multiple server instances for parallel processing
+# Usage:
+#   docker compose -f docker-compose.multi.yml up -d
+#   
+# This will start 2 servers on ports 8003 and 8004
+# Each uses a different GPU (GPU 0 and GPU 1)
+
+services:
+  spatracker-server-0:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spatracker-server-0
+    
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+    
+    ports:
+      - "8003:8000"
+    
+    volumes:
+      - .:/app
+      - /home/kambara/SpaTrackerV2:/home/kambara/SpaTrackerV2
+      - /data/kambara:/data/kambara
+      - ~/.cache/huggingface:/root/.cache/huggingface
+    
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=0
+      - CUDA_VISIBLE_DEVICES=0
+      - HF_HOME=/root/.cache/huggingface
+      - SERVER_ID=0
+    
+    restart: unless-stopped
+    shm_size: "16gb"
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 30s
+      retries: 3
+      start_period: 120s
+
+  spatracker-server-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spatracker-server-1
+    
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["1"]
+              capabilities: [gpu]
+    
+    ports:
+      - "8004:8000"
+    
+    volumes:
+      - .:/app
+      - /home/kambara/SpaTrackerV2:/home/kambara/SpaTrackerV2
+      - /data/kambara:/data/kambara
+      - ~/.cache/huggingface:/root/.cache/huggingface
+    
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=1
+      - CUDA_VISIBLE_DEVICES=0
+      - HF_HOME=/root/.cache/huggingface
+      - SERVER_ID=1
+    
+    restart: unless-stopped
+    shm_size: "16gb"
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 30s
+      retries: 3
+      start_period: 120s
+
+networks:
+  default:
+    name: spatracker-network
+
+
+
+
